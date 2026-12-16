@@ -566,6 +566,19 @@ data "aws_iam_policy_document" "clumio_rds_restore_policy_document" {
     ]
     sid = "RestoreKMSPermissions"
   }
+
+  # Required to restore into an account that has never used RDS. Creating the first DB instance
+  # or cluster in an account makes RDS create its service-linked role as the caller.
+  statement {
+    actions = [
+      "iam:CreateServiceLinkedRole"
+    ]
+    effect = "Allow"
+    resources = [
+      "arn:${local.partition}:iam::${var.aws_account_id}:role/aws-service-role/rds.amazonaws.com/AWSServiceRoleForRDS"
+    ]
+    sid = "CreateRdsServiceLinkedRole"
+  }
 }
 
 resource "aws_cloudwatch_event_rule" "clumio_rds_cloudtrail_event_rule" {

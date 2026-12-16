@@ -1,3 +1,11 @@
+## 0.44.0
+* Allowed Clumio to manage the S3 event sources that forward bucket events to Clumio for S3 continuous backup.
+* Removed the permission for the customer event rule to deliver events directly to the Clumio event queues.
+* Limited the S3 event rule permissions to the module region and the event bus permissions to the Clumio account.
+* Used the AWS partition of the account in the S3 restore copy permissions.
+* Allowed Clumio restore to create the RDS service-linked role in an account that has never used RDS.
+* Updated the RDS protection version to 23.3 and the S3 protection version to 9.4.
+
 ## 0.43.0
 * Allowed Clumio restore to create grants on customer managed KMS keys through AWS services such as EC2.
 * Updated the EBS protection version to 27.2.

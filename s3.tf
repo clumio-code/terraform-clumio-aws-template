@@ -106,7 +106,7 @@ data "aws_iam_policy_document" "clumio_s3_backup_policy_document" {
     ]
     effect = "Allow"
     resources = [
-      "arn:${local.partition}:events:*:${data.aws_caller_identity.current.account_id}:rule/clumio-s3-event-rule-*"
+      "arn:${local.partition}:events:${var.aws_region}:${data.aws_caller_identity.current.account_id}:rule/clumio-s3-event-rule-*"
     ]
     sid = "AllowS3EventRuleUpdate"
   }
@@ -130,6 +130,75 @@ data "aws_iam_policy_document" "clumio_s3_backup_policy_document" {
     ]
     sid = "AllowS3ContinuousBackupRolePassToEventBridge"
   }
+
+  # Manage the S3 event sources that forward this account's bucket events to the Clumio event bus for Continuous Backup
+  # Actions, ARNs and condition keys: https://docs.aws.amazon.com/service-authorization/latest/reference/list_eventbridge.html
+  # Resources each call is checked against: https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-access-actions.html
+  statement {
+    actions = [
+      "events:CreateEventSource"
+    ]
+    condition {
+      test = "StringEquals"
+      values = [
+        "aws.s3"
+      ]
+      variable = "events:source"
+    }
+    effect = "Allow"
+    resources = [
+      "arn:${local.partition}:events:${var.aws_region}:${data.aws_caller_identity.current.account_id}:event-sourcev2/aws.service/clumio-s3-cdp-source-*",
+      "arn:${local.partition}:events:${var.aws_region}:${var.data_plane_account_id}:event-busv2/clumio-s3-cdp-bus-*/*"
+    ]
+    sid = "AllowS3ContinuousBackupEventSourceCreate"
+  }
+
+  # Also checked against the event source ARN, which carries no events:source, so IfExists
+  statement {
+    actions = [
+      "events:UpdateEventSource"
+    ]
+    condition {
+      test = "StringEqualsIfExists"
+      values = [
+        "aws.s3"
+      ]
+      variable = "events:source"
+    }
+    effect = "Allow"
+    resources = [
+      "arn:${local.partition}:events:${var.aws_region}:${data.aws_caller_identity.current.account_id}:event-sourcev2/aws.service/clumio-s3-cdp-source-*",
+      "arn:${local.partition}:events:${var.aws_region}:${var.data_plane_account_id}:event-busv2/clumio-s3-cdp-bus-*/*"
+    ]
+    sid = "AllowS3ContinuousBackupEventSourceUpdate"
+  }
+
+  # events:TagResource is also checked when CreateEventSource carries tags
+  statement {
+    actions = [
+      "events:DescribeEventSource",
+      "events:DeleteEventSource",
+      "events:TagResource"
+    ]
+    effect = "Allow"
+    resources = [
+      "arn:${local.partition}:events:${var.aws_region}:${data.aws_caller_identity.current.account_id}:event-sourcev2/aws.service/clumio-s3-cdp-source-*"
+    ]
+    sid = "AllowS3ContinuousBackupEventSourceManage"
+  }
+
+  # events:ListEventSources and events:ListRuleNamesByTarget only allow for all resources wildcard
+  statement {
+    actions = [
+      "events:ListEventSources",
+      "events:ListRuleNamesByTarget"
+    ]
+    effect = "Allow"
+    resources = [
+      "*"
+    ]
+    sid = "AllowS3ContinuousBackupEventSourceList"
+  }
 }
 
 data "aws_iam_policy_document" "clumio_s3_continuous_backup_event_bridge_policy_document" {
@@ -140,21 +209,9 @@ data "aws_iam_policy_document" "clumio_s3_continuous_backup_event_bridge_policy_
     ]
     effect = "Allow"
     resources = [
-      "arn:${local.partition}:events:*:${var.aws_account_id}:event-bus/clumio-s3-event-bus-*",
       "arn:${local.partition}:events:*:${var.data_plane_account_id}:event-bus/clumio-s3-event-bus-*"
     ]
     sid = "AllowPutEvents"
-  }
-  # Allow for Customer events to be delivered directly to the arena SQS event queues
-  statement {
-    actions = [
-      "sqs:SendMessage"
-    ]
-    effect = "Allow"
-    resources = [
-      "arn:${local.partition}:sqs:*:${var.data_plane_account_id}:daebak_event_*"
-    ]
-    sid = "AllowSendMessage"
   }
 }
 
@@ -243,9 +300,9 @@ data "aws_iam_policy_document" "clumio_s3_restore_policy_document" {
     }
     effect = "Allow"
     resources = [
-      "arn:aws:s3:::clumio-s3-backup*",
-      "arn:aws:s3:::clumio-s3-backup*/*",
-      "arn:aws:s3:${var.aws_region}:${var.data_plane_account_id}:accesspoint/clumio-data*"
+      "arn:${local.partition}:s3:::clumio-s3-backup*",
+      "arn:${local.partition}:s3:::clumio-s3-backup*/*",
+      "arn:${local.partition}:s3:${var.aws_region}:${var.data_plane_account_id}:accesspoint/clumio-data*"
     ]
     sid = "AllowS3CopyFromClumio"
   }
